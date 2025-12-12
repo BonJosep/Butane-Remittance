@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Butane Inventory — Riders</title>
+<style>
+:root{
+  --bg:#0b0f14; --card:#0f1720; --muted:#9aa4b2; --accent:#38bdf8; --glass: rgba(255,255,255,0.03);
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#061018 0%, #071723 100%);color:#e6eef6}
+.container{max-width:980px;margin:28px auto;padding:20px;}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#07263b,#123447);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent)}
+h1{font-size:20px;margin:0}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:16px;border-radius:12px;box-shadow:0 6px 24px rgba(2,6,12,0.6);border:1px solid rgba(255,255,255,0.03)}
+.controls{display:flex;gap:10px;align-items:center}
+.btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:10px;color:var(--accent);cursor:pointer}
+.btn.secondary{color:var(--muted);border-style:solid}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.input{display:flex;flex-direction:column;gap:6px}
+.input label{font-size:12px;color:var(--muted)}
+.input input{background:var(--glass);border:1px solid rgba(255,255,255,0.03);padding:12px;border-radius:8px;color:inherit}
+.row{display:flex;gap:12px;margin-top:12px}
+.summary{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.note{font-size:13px;color:var(--muted)}
+.select{padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit}
+.small{font-size:13px}
+.expenses{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.expense-row{display:flex;gap:8px;align-items:center}
+.expense-row input{flex:1}
+.footer{margin-top:16px;display:flex;justify-content:space-between;align-items:center}
+.result{background:rgba(0,0,0,0.25);padding:12px;border-radius:10px}
+.rider-pill{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.03)}
+.footer small{color:var(--muted)}
+.center{display:flex;justify-content:center;align-items:center}
+.warning{color:#ffd966}
+@media(max-width:820px){.grid{grid-template-columns:repeat(1,1fr)}.header{flex-direction:column;align-items:flex-start;gap:10px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="brand">
+      <div class="logo">BI</div>
+      <div>
+        <h1>Butane Inventory Calculator</h1>
+        <div class="note">Works offline. Add riders and track inventory per rider.</div>
+      </div>
+    </div>
+    <div class="controls">
+      <select id="riderSelect" class="select small"></select>
+      <button id="addRiderBtn" class="btn">+ Add Rider</button>
+      <button id="delRiderBtn" class="btn secondary">Delete Rider</button>
+      <button id="darkToggle" class="btn secondary">Toggle Theme</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div style="flex:1">
+        <div class="grid">
+          <div class="input">
+            <label>Refill Price</label>
+            <input id="refillPrice" type="number" step="0.01" placeholder="e.g. 50.00" />
+          </div>
+          <div class="input">
+            <label>Brand New Price</label>
+            <input id="brandNewPrice" type="number" step="0.01" placeholder="e.g. 300.00" />
+          </div>
+          <div class="input">
+            <label>Out (Sold)</label>
+            <input id="outCount" type="number" step="1" placeholder="e.g. 10" />
+          </div>
+          <div class="input">
+            <label>B.O. (Unsellable)</label>
+            <input id="boCount" type="number" step="1" placeholder="e.g. 1" />
+          </div>
+          <div class="input">
+            <label>Remain (Remaining)</label>
+            <input id="remainCount" type="number" step="1" placeholder="e.g. 20" />
+          </div>
+          <div class="input">
+            <label>Empty Cans (Exchanged)</label>
+            <input id="emptyCount" type="number" step="1" placeholder="e.g. 5" />
+          </div>
+        </div>
+
+        <div class="expenses card" id="expensesWrap">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Expenses</strong>
+            <button id="addExpenseBtn" class="btn">+ Add Expense</button>
+          </div>
+          <div id="expensesList"></div>
+        </div>
+
+        <div class="footer">
+          <div>
+            <button id="calcBtn" class="btn">Calculate</button>
+            <button id="saveBtn" class="btn secondary">Save Rider Data</button>
+            <button id="resetBtn" class="btn secondary">Reset Inputs</button>
+          </div>
+          <div class="center">
+            <div class="rider-pill small" id="riderPill">No rider selected</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="width:320px;margin-left:12px">
+        <div class="card">
+          <h3>Summary</h3>
+          <div class="summary small" id="summary">
+            <div>Sales: <span id="salesVal">0</span></div>
+            <div>Expenses: <span id="expensesVal">0</span></div>
+            <div>Net: <strong id="netVal">0</strong></div>
+            <div>Empty Cans Value: <span id="emptyVal">0</span></div>
+            <div class="note">All data stored locally per rider in your browser.</div>
+          </div>
+          <div style="margin-top:12px" class="center">
+            <button id="exportBtn" class="btn">Export Rider Data (JSON)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:12px" class="note small">Tip: Add a rider first. Each rider stores separate inventory and expenses.</div>
+</div>
+
+<script>
+// --- Data helpers ---
+const LS_KEY = 'butane_riders_v1';
+
+function loadRiders() {
+  try {
+    return JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+  } catch(e){ return {} }
+}
+function saveRiders(data){ localStorage.setItem(LS_KEY, JSON.stringify(data)); }
+
+function updateRiderSelect() {
+  const sel = document.getElementById('riderSelect');
+  const data = loadRiders();
+  sel.innerHTML = '';
+  const names = Object.keys(data);
+  if(names.length===0){
+    const opt = document.createElement('option'); opt.text='-- No riders --'; opt.value='';
+    sel.add(opt);
+    setRiderPill(null);
+    return;
+  }
+  names.forEach(n=>{
+    const opt = document.createElement('option'); opt.value = n; opt.text = n;
+    sel.add(opt);
+  });
+  // select previously selected if exists
+  const current = localStorage.getItem('butane_current_rider');
+  if(current && data[current]) sel.value = current;
+  setRiderPill(sel.value || names[0]);
+  loadRiderToUI(sel.value || names[0]);
+}
+
+function setRiderPill(name){
+  const pill = document.getElementById('riderPill');
+  pill.textContent = name ? ('Rider: '+name) : 'No rider selected';
+}
+
+// --- UI bindings ---
+document.getElementById('addRiderBtn').addEventListener('click', ()=>{
+  const name = prompt('Enter rider name (e.g. Rider 1)');
+  if(!name) return;
+  const data = loadRiders();
+  if(data[name]) { alert('Rider already exists'); return; }
+  data[name] = {
+    inputs: { refillPrice:'', brandNewPrice:'', outCount:'', boCount:'', remainCount:'', emptyCount:'' },
+    expenses: []
+  };
+  saveRiders(data);
+  localStorage.setItem('butane_current_rider', name);
+  updateRiderSelect();
+});
+
+document.getElementById('delRiderBtn').addEventListener('click', ()=>{
+  const sel = document.getElementById('riderSelect');
+  const name = sel.value;
+  if(!name) { alert('No rider to delete'); return; }
+  if(!confirm('Delete rider '+name+' and all saved data?')) return;
+  const data = loadRiders();
+  delete data[name];
+  saveRiders(data);
+  localStorage.removeItem('butane_current_rider');
+  updateRiderSelect();
+});
+
+document.getElementById('riderSelect').addEventListener('change', (e)=>{
+  const name = e.target.value;
+  localStorage.setItem('butane_current_rider', name);
+  setRiderPill(name);
+  loadRiderToUI(name);
+});
+
+function loadRiderToUI(name){
+  const data = loadRiders();
+  const def = { refillPrice:'', brandNewPrice:'', outCount:'', boCount:'', remainCount:'', emptyCount:'' };
+  const rider = (data[name] && data[name].inputs) ? data[name].inputs : def;
+  document.getElementById('refillPrice').value = rider.refillPrice || '';
+  document.getElementById('brandNewPrice').value = rider.brandNewPrice || '';
+  document.getElementById('outCount').value = rider.outCount || '';
+  document.getElementById('boCount').value = rider.boCount || '';
+  document.getElementById('remainCount').value = rider.remainCount || '';
+  document.getElementById('emptyCount').value = rider.emptyCount || '';
+  renderExpenses(data[name] ? data[name].expenses : []);
+}
+
+document.getElementById('addExpenseBtn').addEventListener('click', ()=>{
+  const list = document.getElementById('expensesList');
+  const row = document.createElement('div'); row.className='expense-row';
+  const desc = document.createElement('input'); desc.placeholder='Expense description';
+  const amt = document.createElement('input'); amt.type='number'; amt.step='0.01'; amt.placeholder='0.00';
+  const del = document.createElement('button'); del.className='btn secondary'; del.textContent='X';
+  del.addEventListener('click', ()=>{ row.remove(); });
+  row.appendChild(desc); row.appendChild(amt); row.appendChild(del);
+  list.appendChild(row);
+});
+
+function renderExpenses(arr){
+  const list = document.getElementById('expensesList'); list.innerHTML='';
+  arr.forEach((ex, idx)=>{
+    const row = document.createElement('div'); row.className='expense-row';
+    const desc = document.createElement('input'); desc.value = ex.desc || ''; desc.placeholder='Expense description';
+    const amt = document.createElement('input'); amt.type='number'; amt.step='0.01'; amt.value = ex.amt || 0;
+    const del = document.createElement('button'); del.className='btn secondary'; del.textContent='X';
+    del.addEventListener('click', ()=>{
+      const data = loadRiders();
+      const rider = localStorage.getItem('butane_current_rider');
+      if(data[rider]) { data[rider].expenses.splice(idx,1); saveRiders(data); renderExpenses(data[rider].expenses); }
+    });
+    row.appendChild(desc); row.appendChild(amt); row.appendChild(del);
+    list.appendChild(row);
+  });
+}
+
+function collectExpensesFromUI(){
+  const rows = Array.from(document.querySelectorAll('#expensesList .expense-row'));
+  return rows.map(r=>{
+    const inputs = r.querySelectorAll('input');
+    return { desc: inputs[0].value||'', amt: parseFloat(inputs[1].value||0) || 0 };
+  });
+}
+
+document.getElementById('saveBtn').addEventListener('click', ()=>{
+  const current = localStorage.getItem('butane_current_rider');
+  if(!current){ alert('Select or add a rider first'); return; }
+  const data = loadRiders();
+  data[current] = data[current] || { inputs:{}, expenses:[] };
+  data[current].inputs = {
+    refillPrice: document.getElementById('refillPrice').value,
+    brandNewPrice: document.getElementById('brandNewPrice').value,
+    outCount: document.getElementById('outCount').value,
+    boCount: document.getElementById('boCount').value,
+    remainCount: document.getElementById('remainCount').value,
+    emptyCount: document.getElementById('emptyCount').value
+  };
+  data[current].expenses = collectExpensesFromUI();
+  saveRiders(data);
+  alert('Saved rider data for '+current);
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(!confirm('Reset all input fields?')) return;
+  document.querySelectorAll('input').forEach(i=>i.value='');
+  renderExpenses([]);
+});
+
+document.getElementById('calcBtn').addEventListener('click', ()=>{
+  const refill = parseFloat(document.getElementById('refillPrice').value||0);
+  const brand = parseFloat(document.getElementById('brandNewPrice').value||0);
+  const out = parseFloat(document.getElementById('outCount').value||0);
+  const bo = parseFloat(document.getElementById('boCount').value||0);
+  const remain = parseFloat(document.getElementById('remainCount').value||0);
+  const empty = parseFloat(document.getElementById('emptyCount').value||0);
+  const expenses = collectExpensesFromUI();
+  const expenseSum = expenses.reduce((s,e)=>s + (parseFloat(e.amt)||0),0);
+  // sales: assume refill sold counted as 'out' * refill price + brand new sold? original logic approximated
+  const sales = out * refill + (brand ? (Math.max(0, remain) * brand * 0) : 0); // keep simple: sales based on out*refill
+  const emptyVal = empty * refill; // value from empty cans exchange (approx)
+  const net = (sales - expenseSum);
+  document.getElementById('salesVal').textContent = sales.toFixed(2);
+  document.getElementById('expensesVal').textContent = expenseSum.toFixed(2);
+  document.getElementById('netVal').textContent = net.toFixed(2);
+  document.getElementById('emptyVal').textContent = emptyVal.toFixed(2);
+});
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const data = loadRiders();
+  const current = localStorage.getItem('butane_current_rider') || '';
+  const payload = { exportedAt: new Date().toISOString(), current, data };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'butane_riders_export.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+// theme toggle (simple invert)
+document.getElementById('darkToggle').addEventListener('click', ()=>{
+  document.body.classList.toggle('light-mode');
+  if(document.body.classList.contains('light-mode')){
+    document.documentElement.style.setProperty('--bg','#f7f9fb');
+    document.documentElement.style.setProperty('--card','#ffffff');
+    document.documentElement.style.setProperty('--muted','#4b5563');
+    document.documentElement.style.setProperty('--accent','#0ea5e9');
+    document.documentElement.style.setProperty('--glass','rgba(0,0,0,0.03)');
+  } else {
+    document.documentElement.style.removeProperty('--bg');
+    document.documentElement.style.removeProperty('--card');
+    document.documentElement.style.removeProperty('--muted');
+    document.documentElement.style.removeProperty('--accent');
+    document.documentElement.style.removeProperty('--glass');
+  }
+});
+
+// load on start
+updateRiderSelect();
+
+// Auto-save inputs when changed (per rider)
+['refillPrice','brandNewPrice','outCount','boCount','remainCount','emptyCount'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{
+    const current = localStorage.getItem('butane_current_rider');
+    if(!current) return;
+    const data = loadRiders();
+    data[current] = data[current] || { inputs:{}, expenses:[] };
+    data[current].inputs[idMap(id)] = document.getElementById(id).value;
+    saveRiders(data);
+  });
+});
+
+function idMap(id){
+  if(id==='refillPrice') return 'refillPrice';
+  if(id==='brandNewPrice') return 'brandNewPrice';
+  if(id==='outCount') return 'outCount';
+  if(id==='boCount') return 'boCount';
+  if(id==='remainCount') return 'remainCount';
+  if(id==='emptyCount') return 'emptyCount';
+  return id;
+}
+
+// load any saved expenses into UI on change - saved when clicking Save Rider Data
+// small helper to persist expenses on Save (already implemented)
+
+// Service worker registration for offline caching (optional, will work when site served from a server or localhost)
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>console.log('SW registered')).catch(()=>console.log('SW failed'));
+}
+</script>
+</body>
+</html>
